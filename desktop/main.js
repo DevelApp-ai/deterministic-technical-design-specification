@@ -69,7 +69,7 @@ ipcMain.handle('tds:pick-folder', async function () {
 ipcMain.handle('tds:read-tree', async function (_e, root, skipDirs, exts) {
   var rootAbs = path.resolve(root);
   var out = [];
-  await readTree(rootAbs, skipDirs, skipDirs ? skipDirs : undefined, exts, '', out);
+  await readTree(rootAbs, skipDirs, exts, '', out);
   return out;
 });
 
