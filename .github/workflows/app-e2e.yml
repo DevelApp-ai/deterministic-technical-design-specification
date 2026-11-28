@@ -1,0 +1,74 @@
+---
+# .github/workflows/app-e2e.yml
+#
+# TDS Authoring Studio dual-lane E2E (R2/R5, sub-issue #64): identical test
+# code runs on Chromium and Firefox, because Tier B (Firefox) is a co-equal
+# target, not an afterthought. Fixture repositories live under
+# app/e2e/fixtures/; the suite covers every pane, the Tier A (mocked File
+# System Access) and Tier B (directory load + changed-files download)
+# round-trips, session save/load, and the zero-network posture. gen-docs
+# renders per-tool docs from the screenshots.
+#
+# Governed path: ADR-0002 (workflows).
+name: App E2E (Authoring Studio)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - ".github/workflows/app-e2e.yml"
+  pull_request:
+    paths:
+      - "app/**"
+      - ".github/workflows/app-e2e.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    name: Playwright (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      # No lockfile is committed for the E2E lane yet: the Playwright pin in
+      # app/e2e/package.json is the single source of truth. Committing a
+      # generated package-lock.json after the first green run is a listed
+      # follow-up.
+      - name: Install Playwright (pinned)
+        working-directory: app/e2e
+        run: npm install --no-audit --no-fund
+
+      - name: Install browser binaries
+        working-directory: app/e2e
+        run: npx playwright install --with-deps ${{ matrix.browser }}
+
+      - name: Run the studio suite
+        working-directory: app/e2e
+        run: npx playwright test --project=${{ matrix.browser }}
+
+      - name: Generate per-tool docs from the screenshots
+        if: always()
+        working-directory: app/e2e
+        run: node gen-docs.mjs
+
+      - name: Upload E2E artefacts (screenshots, traces, per-tool docs)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-e2e-${{ matrix.browser }}
+          path: app/e2e/artifacts/
+          retention-days: 14
