@@ -31,3 +31,10 @@ satisfies them:
 - Pipeline overview & quick start: [`example/README.md`](example/README.md)
 - Example application layer: [`example/dotnet/README.md`](example/dotnet/README.md)
 - Requirements → ADR → policy traceability: [`example/docs/traceability/index.md`](example/docs/traceability/index.md)
+
+## TDS Authoring Studio
+
+The browser-only authoring companion for the human-written declaration layer
+(ADR front-matter, MoSCoW requirements, policy metadocs, catalog) lives in
+[`app/`](app/README.md) — static, no server, no telemetry, zero network
+requests after load. Tracking issue: [#56](https://github.com/DevelApp-ai/deterministic-technical-design-specification/issues/56).
