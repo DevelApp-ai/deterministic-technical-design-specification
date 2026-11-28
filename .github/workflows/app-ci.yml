@@ -1,0 +1,93 @@
+---
+# .github/workflows/app-ci.yml
+#
+# TDS Authoring Studio CI lane (sub-issue #63): regenerates the two
+# generated-then-committed bundles, proves parity with opa eval, and gates
+# staleness on PRs. On main, a changed bundle is committed back by the bot so
+# the committed artifacts never drift.
+#
+#   app/vendor/opa-wasm/  <- @open-policy-agent/opa-wasm SDK (pinned 1.10.0)
+#   app/policies/policy.wasm <- opa build -t wasm of example/policies/architecture/
+#
+# Governed path: ADR-0002 (workflows).
+name: App CI (Authoring Studio)
+
+on:
+  push:
+    branches: [main]
+    paths: ["app/**", "example/policies/architecture/**", ".github/workflows/app-ci.yml"]
+  pull_request:
+    paths: ["app/**", "example/policies/architecture/**", ".github/workflows/app-ci.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  OPA_VERSION: "0.69.0"
+  OPA_WASM_VERSION: "1.10.0"
+
+jobs:
+  bundles:
+    name: Regenerate bundles and prove WASM/opa-eval parity
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Install OPA (pinned ${{ env.OPA_VERSION }})
+        run: |
+          curl -fsSL "https://github.com/open-policy-agent/opa/releases/download/v${OPA_VERSION}/opa_linux_amd64_static" -o /usr/local/bin/opa
+          chmod +x /usr/local/bin/opa
+          opa version
+
+      - name: Vendor the opa-wasm runtime SDK (pinned)
+        run: |
+          mkdir -p /tmp/sdk && cd /tmp/sdk
+          npm install --no-package-lock "@open-policy-agent/opa-wasm@${OPA_WASM_VERSION}"
+          mkdir -p "${GITHUB_WORKSPACE}/app/vendor/opa-wasm"
+          cp -r node_modules/@open-policy-agent/opa-wasm/src "${GITHUB_WORKSPACE}/app/vendor/opa-wasm/src"
+          cp node_modules/@open-policy-agent/opa-wasm/package.json "${GITHUB_WORKSPACE}/app/vendor/opa-wasm/package.json"
+          cp node_modules/@open-policy-agent/opa-wasm/LICENSE "${GITHUB_WORKSPACE}/app/vendor/opa-wasm/LICENSE"
+
+      - name: Compile the validator policies to WebAssembly
+        run: |
+          opa build -t wasm \
+            -e data.architecture.validate.report \
+            -e data.architecture.chain.effective \
+            -e data.architecture.gate.report \
+            -o /tmp/policy-bundle.tar.gz \
+            example/policies/architecture/
+          mkdir -p app/policies
+          tar -xzf /tmp/policy-bundle.tar.gz -C app/policies policy.wasm
+          ls -la app/policies/
+
+      - name: Parity gate (WASM evaluation must match opa eval on the generated catalog)
+        run: |
+          opa eval --data example/policies/architecture/ \
+            --input example/docs/generated/architecture-catalog.json \
+            --format json 'data.architecture.validate.report' > /tmp/opa-report.json
+          node app/scripts/wasm-parity.mjs \
+            example/docs/generated/architecture-catalog.json \
+            /tmp/opa-report.json
+
+      - name: Bundle staleness gate (fail if committed bundles are stale)
+        if: github.event_name == 'pull_request'
+        run: |
+          git diff --exit-code -- app/vendor/opa-wasm app/policies/policy.wasm
+
+      - name: Commit regenerated bundles (main only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          if ! git diff --quiet -- app/vendor/opa-wasm app/policies/policy.wasm; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add app/vendor/opa-wasm app/policies/policy.wasm
+            git commit -m "chore(app): regenerate committed bundles (policy.wasm @opa ${OPA_VERSION}, opa-wasm SDK @${OPA_WASM_VERSION}) [skip ci]"
+            git push origin HEAD
+          fi
