@@ -2,7 +2,7 @@
   "name": "tds-authoring-studio",
   "productName": "TDS Authoring Studio",
   "version": "0.1.0",
-  "description": "Browser-free desktop release of the TDS Authoring Studio: native in-place editing of the human-written declaration layer of a deterministic TDS repository.",
+  "description": "Desktop release of the TDS Authoring Studio: native in-place editing of the human-written declaration layer of a deterministic TDS repository.",
   "main": "main.js",
   "license": "MIT",
   "scripts": {
@@ -26,7 +26,9 @@
     },
     "files": ["main.js", "preload.js", "package.json", "app/**/*"],
     "win": {
-      "target": ["nsis"]
+      "target": ["nsis"],
+      "signingHashAlgorithms": ["sha256"],
+      "rfc3161TimeStampServer": "http://timestamp.digicert.com"
     },
     "linux": {
       "target": ["AppImage", "deb"],
@@ -36,7 +38,8 @@
       "target": [
         { "target": "dmg", "arch": ["x64", "arm64"] },
         { "target": "zip", "arch": ["x64", "arm64"] }
-      ]
+      ],
+      "category": "public.app-category.developer-tools"
     }
   }
 }

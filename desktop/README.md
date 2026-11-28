@@ -28,31 +28,45 @@ present, "Open repository folder" uses the native dialog and "Write back
 changed files" writes in place. The browser tiers (A: Chromium in-place,
 B: Firefox/Safari load + changed-files download) behave exactly as before.
 
+Commit `desktop/package-lock.json` after the first `npm install` so the CI
+build and its caches are deterministic.
+
 ## Building installers
 
-    npm run dist:win      # NSIS installer
+    npm run dist:win      # NSIS installer (signed)
     npm run dist:linux    # AppImage + deb
-    npm run dist:mac      # dmg + zip, x64 and arm64
+    npm run dist:mac      # dmg + zip, x64 and arm64 (signed + notarized)
 
 `npm run dist` stages `../app` into `desktop/app` first (via
 `copy-app.js`), so the wrapper never duplicates app logic. CI builds all
 three platforms (see `.github/workflows/app-release.yml`) and attaches the
-installers to a GitHub Release when a `studio-v* tag` is pushed.
+installers plus a `SHA256SUMS.txt` to a GitHub Release when a
+`studio-v*` tag is pushed.
 
-**Note:** commit `package-lock.json` after the first `npm install` so the
-CI build is deterministic (the workflow currently runs `npm install` until a
-lockfile lands).
+## Code signing (the org's existing Electron pattern)
 
-## Unsigned-build caveats (initial release)
+Signing follows the existing intime-desktop pattern (OpsScripts /
+Electron / intune-desktop / `.github/workflows/build.yml`). Configure these
+secrets in this repository:
 
-The installers are **not code-signed** yet:
+| Secret | Used for |
+|---|---|
+| `WINDOWS_CERTIFICATE` + `WINDOWS_CERTIFICATE_PWD` | Windows NSIS signing (`CSC_LINK` / `CSC_KEY_PASSWORD`) |
+| `MACOS_CERTIFICATE` + `MACOS_CERTIFICATE_PWD` | macOS keychain import (`apple-actions/import-codesign-certs`); Developer ID Application certificate |
+| `APPLE_ID` + `APPLE_ID_PASS` + `APPLE_TEAM_ID` | macOS notarization (`APPLE_ID_PASS` is mapped to `APPLE_APP_SPECIFIC_PASSWORD`) |
 
-- **macOS:** Gatekeeper blocks unsigned apps on first launch. Either
-  right-click the app and choose "Open", or clear the quarantine attribute:
-  `xattr -cr /Applications/TDS\ Authoring\ Studio.app`.
-- **Windows:** SmartScreen may show an "unknown publisher" warning; choose
-  "More info" → "Run anyway".
+- **Windows:** sha256 signing with RFC 3161 timestamping (DigiCert), per the
+  intime security requirements.
+- **macOS:** hardened runtime, Developer ID signing, notarization via the
+  Apple credentials above.
+- **Linux:** AppImage/deb remain unsigned (standard for the platform); every
+  release publishes `SHA256SUMS.txt` instead.
 
-Signing and notarization (Apple Developer ID certificate, Windows
-certificate) is a documented follow-up decision in #66; it requires secrets in
-the repository and does not change the app code.
+**Graceful degradation:** if the secrets are not configured, the release
+workflow still builds, uploads, and attaches the installers, with a warning
+annotation — the artifacts are simply unsigned (Gatekeeper on macOS and
+SmartScreen on Windows will show their first-run warnings). Configure the
+secrets and re-tag to get signed builds.
+
+A Trivy vulnerability scan runs on every release and uploads SARIF to the
+repository Security tab.
