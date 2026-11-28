@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <title>TDS Authoring Studio</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
@@ -11,13 +12,13 @@
   <div class="brand">TDS Authoring Studio</div>
   <div class="session-controls">
     <span id="tier-indicator" class="tier none">no folder session</span>
-    <button id="btn-open-folder" class="btn" title="Chromium only: File System Access API">Open repository folder</button>
+    <button id="btn-open-folder" class="btn" title="Native (Tier N) or File System Access API (Tier A)">Open repository folder</button>
     <button id="btn-load-folder" class="btn" title="All browsers: directory input">Load repository folder</button>
     <input type="file" id="dir-input" webkitdirectory multiple hidden>
     <button id="btn-save-session" class="btn">Save session</button>
     <button id="btn-load-session" class="btn">Load session</button>
     <input type="file" id="session-input" accept="application/json" hidden>
-    <button id="btn-write-back" class="btn primary" disabled title="Tier A: write changed files in place">Write back changed files</button>
+    <button id="btn-write-back" class="btn primary" disabled title="Tier N/A: write changed files in place">Write back changed files</button>
     <button id="btn-download" class="btn primary" disabled title="Tier B: download exactly the changed files">Download changed files</button>
     <span id="changed-indicator" class="changed"></span>
   </div>
