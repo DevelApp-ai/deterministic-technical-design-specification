@@ -4,7 +4,8 @@
 # Deterministic Documentation Pipeline
 # =====================================
 # Orchestrates the full pipeline on every push to `main` and on every
-# pull request that touches files under `example/`.
+# pull request that touches files under `example/` or `app/` (the TDS
+# Authoring Studio).
 #
 # NOTE: this file lives at the repository root because GitHub Actions only
 # reads workflows from `<repo-root>/.github/workflows/`. The historical copy
@@ -21,7 +22,7 @@
 #   7. terraform      — validate Terraform + run OPA compliance gate
 #   8. docs-build     — terraform-docs + DSC doc-gen + Ansible + .NET doc-gen
 #                       (DocFX, OpenAPI, C4Sharp) + MkDocs site build
-#   9. docs-publish   — deploy MkDocs site to GitHub Pages (main only)
+#   9. docs-publish   — deploy MkDocs site + Authoring Studio to GitHub Pages (main only)
 #  10. release        — tag + generate CHANGELOG via git-cliff (main only, version.txt changed)
 #  11. drift-check    — infrastructure drift detection via terraform plan
 #                       -detailed-exitcode (nightly + manual dispatch, ADR-0024)
@@ -33,11 +34,13 @@ on:
     branches: [main]
     paths:
       - "example/**" # includes example/dotnet/** (application layer)
+      - "app/**"      # TDS Authoring Studio (R5): staged into the Pages site
       - ".github/workflows/docs-pipeline.yml"
   pull_request:
     branches: [main]
     paths:
       - "example/**" # includes example/dotnet/** (application layer)
+      - "app/**"      # TDS Authoring Studio (R5): staged into the Pages site
       - ".github/workflows/docs-pipeline.yml"
   workflow_dispatch:
   schedule:
@@ -392,7 +395,7 @@ jobs:
           retention-days: 7
 
 # ---------------------------------------------------------------------------
-# Job 8 — Documentation build (infrastructure + application layer)
+# Job 8 — Documentation build (infrastructure + application layer + Authoring Studio)
 # ---------------------------------------------------------------------------
   docs-build:
     name: Build Documentation Site
@@ -550,6 +553,14 @@ jobs:
             echo "mkdocs build failed with exit code $code (total problem lines: $(grep -cE 'ERROR|WARNING' /tmp/mkdocs.err))" >&2
             exit "$code"
           fi
+
+      - name: Stage the TDS Authoring Studio into the site (R5, issue #57)
+        # mkdocs build --strict regenerates example/site/, so the studio is
+        # staged after the site build and travels in the same Pages
+        # artefact: the app is served at <pages-url>/app/ beside the docs.
+        run: |
+          mkdir -p example/site/app
+          cp -r app/. example/site/app/
 
       - name: Upload site artefact
         uses: actions/upload-artifact@v4
