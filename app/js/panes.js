@@ -63,7 +63,7 @@
   function modelOrNotice(panel) {
     var st = TDS.folder.state();
     if (!st.model) {
-      panel.append(notice('No repository folder is loaded. Use "Open repository folder" (Chromium, Tier A) or "Load repository folder" (all browsers, Tier B) in the header.'));
+      panel.append(notice('No repository folder is loaded. Use "Open repository folder" (desktop/native or Chromium, in-place) or "Load repository folder" (all browsers, download write-back) in the header.'));
       return null;
     }
     return st.model;
@@ -102,7 +102,7 @@
         });
         var content = TDS.repo.serializeFmPairs(newPairs) + adr.body;
         out.textContent = '';
-        out.append(changed(path, content, 'Front-matter updated. The body is preserved verbatim. Use the header to write back (Tier A) or download (Tier B).'));
+        out.append(changed(path, content, 'Front-matter updated. The body is preserved verbatim. Use the header to write back (Tier N/A) or download (Tier B).'));
       } }),
       out
     );
@@ -261,6 +261,7 @@
         var adrIn = el('input', { type: 'text', value: md.related_adr.join(', '), size: '40' });
         var reqIn = el('input', { type: 'text', value: md.related_requirements.join(', '), size: '40' });
         var out = el('div', {});
+        function splitList(v) { return v.split(',').map(function (s) { return s.trim(); }).filter(Boolean); }
         host.append(
           el('div', { class: 'row' }, el('label', { text: 'id' }), idIn),
           el('div', { class: 'row' }, el('label', { text: 'title' }), titleIn),
@@ -268,16 +269,16 @@
           el('div', { class: 'row' }, el('label', { text: 'related_requirements (comma-sep)' }), reqIn),
           el('div', { class: 'row' },
             el('button', { class: 'btn', text: 'Copy new block to clipboard', onclick: function () {
-              var block = TDS.repo.serializeMetadoc({ id: idIn.value, title: titleIn.value, related_adr: adrIn.value.split(',').map(s=>s.trim()).filter(Boolean), related_requirements: reqIn.value.split(',').map(s=>s.trim()).filter(Boolean) });
+              var block = TDS.repo.serializeMetadoc({ id: idIn.value, title: titleIn.value, related_adr: splitList(adrIn.value), related_requirements: splitList(reqIn.value) });
               if (navigator.clipboard) navigator.clipboard.writeText(block);
               out.textContent = '';
               out.append(el('pre', { text: block }));
             } }),
-            el('button', { class: 'btn primary', text: 'Apply in place (Tier A)', onclick: function () {
+            el('button', { class: 'btn primary', text: 'Apply in place (Tier N/A)', onclick: function () {
               var st = TDS.folder.state();
-              if (st.mode !== 'A') { out.textContent = ''; out.append(notice('In-place edit needs a Tier A session. Use Copy to clipboard instead, or download the changed file after applying.', true)); return; }
+              if (st.mode !== 'A' && st.mode !== 'N') { out.textContent = ''; out.append(notice('In-place edit needs a Tier N (desktop) or Tier A (Chromium) session. Use Copy to clipboard instead, or download the changed file after applying.', true)); return; }
               var entry = st.model.files.get(md.path);
-              var block = TDS.repo.serializeMetadoc({ id: idIn.value, title: titleIn.value, related_adr: adrIn.value.split(',').map(s=>s.trim()).filter(Boolean), related_requirements: reqIn.value.split(',').map(s=>s.trim()).filter(Boolean) });
+              var block = TDS.repo.serializeMetadoc({ id: idIn.value, title: titleIn.value, related_adr: splitList(adrIn.value), related_requirements: splitList(reqIn.value) });
               var content = entry.current.replace(md.blockText, block);
               out.textContent = '';
               out.append(changed(md.path, content, 'Metadoc updated in ' + md.path.split('/').pop() + '.'));
