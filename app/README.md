@@ -10,25 +10,46 @@ Tracking issue: #56 (requirements review decision log: 2026-11-28).
 
 ## How to run
 
-Open `index.html` in any modern browser, or use the GitHub Pages deployment.
-There is no install, no build, no sign-in, no server, and **zero network
-requests after load**: everything the app needs ships with it.
+Open `index.html` in any modern browser, or use the GitHub Pages deployment,
+or run the desktop release (below). There is no install, no build, no
+sign-in, no server, and **zero network requests after load**: everything the
+app needs ships with it.
 
-## Browser workflows (R2)
+## Folder workflows (R2 + R6): three tiers, one codebase
 
-| | Tier A (Chromium: Chrome, Edge, Opera) | Tier B (Firefox, Safari) |
-|---|---|---|
-| Load a repository | **Open repository folder** (File System Access API, read/write) | **Load repository folder** (`<input webkitdirectory>`, full tree) |
-| Editing | All seven panes, identical functionality | All seven panes, identical functionality |
-| Write back | **Write back changed files**: in-place write with explicit action + diff preview | **Download changed files**: exactly the changed files, one download each |
-| Why | Chromium-family browsers allow in-place writes | Firefox and Safari ship only OPFS; no browser outside the Chromium family permits in-place writes |
+| | Tier N (desktop) | Tier A (Chromium: Chrome, Edge, Opera) | Tier B (Firefox, Safari) |
+|---|---|---|---|
+| Load a repository | **Open repository folder** (native dialog) | **Open repository folder** (File System Access API) | **Load repository folder** (`<input webkitdirectory>`) |
+| Editing | All seven panes, identical functionality | All seven panes, identical functionality | All seven panes, identical functionality |
+| Write back | In place, via the audited bridge | In place, via the File System Access API | **Download changed files**: exactly the changed files, one download each |
+| Where | Windows, Linux, macOS (Electron release) | Any Chromium-family browser | Any modern browser |
 
-Both tiers share the same localStorage session store (auto-reload on return)
+Tier detection is automatic: the app uses the desktop bridge when present.
+All tiers share the same localStorage session store (auto-reload on return)
 and the global **Save session / Load session** JSON round-trip.
 
 The changed-files tracker is always visible in the header; write-back is
 never silent, and the app never writes a *published* artifact — only source
 declarations (issue #56, acceptance criterion 8).
+
+## Desktop release (Tier N, R6 — sub-issue #66)
+
+The Electron wrapper lives in [`desktop/`](../desktop/README.md) and packages
+this same bundle for **Windows, Linux, and macOS** with native in-place file
+access:
+
+    cd desktop
+    npm install
+    npm start          # run with the native tier
+    npm run dist       # build installers (NSIS, AppImage, deb, dmg/zip)
+
+CI builds all three platforms and attaches the installers to a GitHub Release
+on `studio-v*` tags. Builds are unsigned initially; Gatekeeper/SmartScreen
+caveats and the signing follow-up are documented in the desktop README.
+Security posture: `contextIsolation: true`, `nodeIntegration: false`,
+`sandbox: true`, a five-operation preload bridge, a path-traversal guard, and
+a CSP that forbids remote origins — the desktop renderer makes zero network
+requests, same as the browser.
 
 ## Panes and implementation status
 
@@ -36,11 +57,12 @@ declarations (issue #56, acceptance criterion 8).
 |---|---|---|---|
 | ADR workbench | R3.1 | Implemented (create + front-matter edit, body preserved verbatim) | #59 |
 | MoSCoW editor | R3.2 | Implemented (row CRUD + priority audit) | #60 |
-| Policy metadoc editor | R3.3 | Implemented (clipboard + Tier A in-place) | #61 |
+| Policy metadoc editor | R3.3 | Implemented (clipboard + in-place on Tier N/A) | #61 |
 | Catalog viewer | R3.4 | Implemented (read-only chains + dangling refs) | #62 |
 | Traceability preview | R3.6 | Textual preview; Mermaid graph pending | #62 |
 | Validation panel | R3.5, R4 | Harness + pre-flight badge; awaits the pipeline `policy.wasm` (opa-wasm route) | #63 |
 | Citation helper | R3.7 | Implemented (gate.rego matching semantics) | #63 |
+| Desktop release | R6 | Implemented (wrapper + packaging + release CI); E2E-in-Electron pending | #66 |
 
 ## Validation authority
 

@@ -1,0 +1,166 @@
+---
+# .github/workflows/app-release.yml
+#
+# TDS Authoring Studio desktop release (R6): builds the Electron installers
+# for Windows, Linux and macOS and attaches them (with SHA-256 checksums) to
+# a GitHub Release when a studio-v* tag is pushed.
+#
+# Code signing follows the org's existing Electron pattern (intime-desktop
+# build.yml): Windows CSC_LINK/CSC_KEY_PASSWORD, macOS import-codesign-certs
+# + Apple notarization. When the signing secrets are absent, the build
+# degrades gracefully to unsigned artifacts with a warning annotation.
+#
+# Governed path: ADR-0002 (workflows).
+name: Desktop Release (Electron)
+
+on:
+  push:
+    tags: ["studio-v*"]
+    branches: [main]
+    paths: ["app/**", "desktop/**", ".github/workflows/app-release.yml"]
+  pull_request:
+    paths: ["desktop/**", ".github/workflows/app-release.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  security-events: write
+
+env:
+  ELECTRON_CACHE: ${{ github.workspace }}/.cache/electron
+  ELECTRON_BUILDER_CACHE: ${{ github.workspace }}/.cache/electron-builder
+
+jobs:
+  build:
+    name: Build installers (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Install system dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libnss3-dev libatk-bridge2.0-dev libdrm2 libxcomposite1 libxdamage1 libxrandr2 libgbm1 libxss1 libasound2-dev
+
+      - name: Cache Electron
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.ELECTRON_CACHE }}
+          key: ${{ runner.os }}-electron-cache-${{ hashFiles('desktop/package-lock.json') }}
+          restore-keys: ${{ runner.os }}-electron-cache-
+
+      - name: Cache Electron Builder
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.ELECTRON_BUILDER_CACHE }}
+          key: ${{ runner.os }}-electron-builder-cache-${{ hashFiles('desktop/package-lock.json') }}
+          restore-keys: ${{ runner.os }}-electron-builder-cache-
+
+      - name: Install desktop dependencies
+        working-directory: desktop
+        run: npm install
+
+      - name: Stage the app bundle into the package
+        working-directory: desktop
+        run: node copy-app.js
+
+      - name: Import code-signing certificate (macOS)
+        if: runner.os == 'macOS' && secrets.MACOS_CERTIFICATE != ''
+        uses: apple-actions/import-codesign-certs@v2
+        with:
+          p12-file-base64: ${{ secrets.MACOS_CERTIFICATE }}
+          p12-password: ${{ secrets.MACOS_CERTIFICATE_PWD }}
+
+      - name: Warn about missing macOS certificate
+        if: runner.os == 'macOS' && secrets.MACOS_CERTIFICATE == ''
+        run: echo "::warning::MACOS_CERTIFICATE secret not configured - the macOS build will be unsigned and not notarized. Configure MACOS_CERTIFICATE/MACOS_CERTIFICATE_PWD/APPLE_ID/APPLE_ID_PASS/APPLE_TEAM_ID and re-tag."
+
+      - name: Build installers (Linux)
+        if: runner.os == 'Linux'
+        working-directory: desktop
+        run: npx electron-builder --linux --publish never
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build installers (Windows, signed)
+        if: runner.os == 'Windows'
+        working-directory: desktop
+        run: npx electron-builder --win --publish never
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CSC_LINK: ${{ secrets.WINDOWS_CERTIFICATE }}
+          CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PWD }}
+
+      - name: Build installers (macOS, signed + notarized)
+        if: runner.os == 'macOS'
+        working-directory: desktop
+        run: npx electron-builder --mac --publish never
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_ID_PASS }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+
+      - name: Upload installer artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-desktop-${{ matrix.os }}
+          path: desktop/dist/**
+          retention-days: 14
+
+  security-scan:
+    name: Trivy vulnerability scan
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Run Trivy vulnerability scanner
+        uses: aquasecurity/trivy-action@master
+        with:
+          scan-type: fs
+          scan-ref: .
+          format: sarif
+          output: trivy-results.sarif
+
+      - name: Upload Trivy scan results to the Security tab
+        uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: trivy-results.sarif
+
+  release:
+    name: Attach installers to GitHub Release
+    needs: [build, security-scan]
+    if: startsWith(github.ref, 'refs/tags/studio-v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all installer artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Generate SHA-256 checksums
+        run: |
+          cd dist
+          find . -type f ! -name SHA256SUMS.txt -print0 | xargs -0 sha256sum > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Attach to the GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/**
+          draft: true

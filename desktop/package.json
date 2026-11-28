@@ -1,0 +1,45 @@
+{
+  "name": "tds-authoring-studio",
+  "productName": "TDS Authoring Studio",
+  "version": "0.1.0",
+  "description": "Desktop release of the TDS Authoring Studio: native in-place editing of the human-written declaration layer of a deterministic TDS repository.",
+  "main": "main.js",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "stage": "node copy-app.js",
+    "dist": "node copy-app.js && electron-builder --publish never",
+    "dist:win": "node copy-app.js && electron-builder --win --publish never",
+    "dist:linux": "node copy-app.js && electron-builder --linux --publish never",
+    "dist:mac": "node copy-app.js && electron-builder --mac --publish never"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "ai.develapp.tds-authoring-studio",
+    "productName": "TDS Authoring Studio",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": ["main.js", "preload.js", "package.json", "app/**/*"],
+    "win": {
+      "target": ["nsis"],
+      "signingHashAlgorithms": ["sha256"],
+      "rfc3161TimeStampServer": "http://timestamp.digicert.com"
+    },
+    "linux": {
+      "target": ["AppImage", "deb"],
+      "category": "Development"
+    },
+    "mac": {
+      "target": [
+        { "target": "dmg", "arch": ["x64", "arm64"] },
+        { "target": "zip", "arch": ["x64", "arm64"] }
+      ],
+      "category": "public.app-category.developer-tools"
+    }
+  }
+}

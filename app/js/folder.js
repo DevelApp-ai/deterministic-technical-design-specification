@@ -1,7 +1,8 @@
 /*
- * Dual-tier folder session (R2, sub-issue #58).
+ * Dual-tier folder session (R2, sub-issue #58) + native desktop tier (R6, #66).
  * Tier A (Chromium): File System Access API - in-place read/write.
  * Tier B (Firefox/Safari, co-equal): webkitdirectory load + changed-files download.
+ * Tier N (desktop): Electron bridge - native in-place read/write on Win/Linux/macOS.
  * Write-back is always an explicit user action; the changed-files tracker is
  * always visible. No network calls anywhere.
  */
@@ -9,8 +10,9 @@
 (function () {
   var SKIP_DIRS = { '.git': 1, 'node_modules': 1, '.vscode': 1, 'site': 1, 'bin': 1, 'obj': 1, 'dist': 1 };
   var state = {
-    mode: null,           // 'A' | 'B' | null
+    mode: null,           // 'A' | 'B' | 'N' | null
     dirHandle: null,      // Tier A root handle
+    rootPath: null,       // Tier N root path (Electron)
     rootName: null,
     model: null,
     changed: new Map()    // path -> { original, current }
@@ -32,13 +34,29 @@
   }
 
   async function openRepoFolder() {
+    if (window.tdsDesktop) return openRepoFolderDesktop();
     if (!window.showDirectoryPicker) throw new Error('This browser has no File System Access API. Use "Load repository folder" (Tier B).');
     var handle = await window.showDirectoryPicker({ mode: 'readwrite' });
     var files = [];
     await readDir(handle, '', files, 0);
     state.mode = 'A';
     state.dirHandle = handle;
+    state.rootPath = null;
     state.rootName = handle.name;
+    state.model = TDS.repo.loadModel(files);
+    state.changed.clear();
+    TDS.emit('repo-loaded');
+    return state.model;
+  }
+
+  async function openRepoFolderDesktop() {
+    var root = await window.tdsDesktop.pickFolder();
+    if (!root) return null;
+    var files = await window.tdsDesktop.readTree(root, Object.keys(SKIP_DIRS), ['md', 'rego', 'json']);
+    state.mode = 'N';
+    state.dirHandle = null;
+    state.rootPath = root;
+    state.rootName = root.split(/[\\/]/).filter(Boolean).pop() || root;
     state.model = TDS.repo.loadModel(files);
     state.changed.clear();
     TDS.emit('repo-loaded');
@@ -62,6 +80,7 @@
       }
       state.mode = 'B';
       state.dirHandle = null;
+      state.rootPath = null;
       state.rootName = root || 'loaded-folder';
       state.model = TDS.repo.loadModel(files);
       state.changed.clear();
@@ -87,7 +106,19 @@
   }
 
   async function writeBack() {
-    if (state.mode !== 'A' || !state.dirHandle) throw new Error('In-place write-back needs a Tier A folder session (Chromium). Use "Download changed files" otherwise.');
+    if (state.mode === 'N' && window.tdsDesktop) {
+      var nPaths = Array.from(state.changed.keys());
+      for (var k = 0; k < nPaths.length; k++) {
+        var np = nPaths[k];
+        await window.tdsDesktop.writeFile(state.rootPath, np, state.changed.get(np).current);
+        var nEntry = state.model.files.get(np);
+        if (nEntry) nEntry.original = state.changed.get(np).current;
+      }
+      state.changed.clear();
+      TDS.emit('changed-files');
+      return;
+    }
+    if (state.mode !== 'A' || !state.dirHandle) throw new Error('In-place write-back needs a Tier A (Chromium) or Tier N (desktop) folder session. Use "Download changed files" otherwise.');
     var paths = Array.from(state.changed.keys());
     for (var i = 0; i < paths.length; i++) {
       var path = paths[i];

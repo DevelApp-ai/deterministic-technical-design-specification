@@ -1,5 +1,6 @@
 /*
  * Boot: header wiring, tier indicator, changed-files tracker, session controls.
+ * Tiers: A (Chromium in-place), B (Firefox/Safari load + download), N (desktop native).
  */
 'use strict';
 (function () {
@@ -12,6 +13,11 @@
     var n = st.changed.size;
     if (st.mode === 'A') {
       tierEl.textContent = 'Tier A \u2014 in-place (' + st.rootName + ')';
+      tierEl.className = 'tier a';
+      wb.disabled = n === 0;
+      dl.disabled = true;
+    } else if (st.mode === 'N') {
+      tierEl.textContent = 'Tier N \u2014 native in-place (' + st.rootName + ')';
       tierEl.className = 'tier a';
       wb.disabled = n === 0;
       dl.disabled = true;
@@ -30,11 +36,11 @@
   }
 
   document.getElementById('btn-open-folder').addEventListener('click', function () {
-    if (!window.showDirectoryPicker) {
-      TDS.showError('folder', new Error('This browser does not support the File System Access API. Use "Load repository folder" (Tier B) instead \u2014 Firefox and Safari are fully supported.'));
+    if (!window.tdsDesktop && !window.showDirectoryPicker) {
+      TDS.showError('folder', new Error('This browser does not support the File System Access API. Use "Load repository folder" (Tier B) instead \u2014 Firefox and Safari are fully supported. The desktop release (Tier N) provides native in-place access on every platform.'));
       return;
     }
-    TDS.folder.openRepoFolder().catch(function (e) {
+    TDS.folder.openRepoFolder().then(function (model) { if (model === null) return; }).catch(function (e) {
       if (e && e.name === 'AbortError') return;
       TDS.showError('folder', e);
     });
