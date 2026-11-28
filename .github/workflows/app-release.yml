@@ -1,0 +1,71 @@
+---
+# .github/workflows/app-release.yml
+#
+# TDS Authoring Studio desktop release (R6): builds the Electron installers
+# for Windows, Linux and macOS, and attaches them to a GitHub Release when a
+# studio-v* tag is pushed.
+#
+# Governed path: ADR-0002 (workflows). Unsigned builds: see desktop/README.md.
+name: Desktop Release (Electron)
+
+on:
+  push:
+    tags: ["studio-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build installers (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Install desktop dependencies
+        working-directory: desktop
+        run: npm install
+
+      - name: Stage the app bundle into the package
+        working-directory: desktop
+        run: node copy-app.js
+
+      - name: Build installers
+        working-directory: desktop
+        run: npx electron-builder --publish never
+
+      - name: Upload installer artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-desktop-${{ matrix.os }}
+          path: desktop/dist/**
+          retention-days: 14
+
+  release:
+    name: Attach installers to GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/studio-v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all installer artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Attach to the GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/**
+          draft: true
