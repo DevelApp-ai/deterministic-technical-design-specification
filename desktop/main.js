@@ -3,7 +3,12 @@
  * The only native addition to the browser app: a thin, audited bridge with
  * contextIsolation, no nodeIntegration, sandboxed renderer, and a
  * path-traversal guard refusing writes outside the opened folder.
- * Zero network by construction: no requests are made from this process.
+ * Zero network by construction: no requests leave this process.
+ *
+ * The renderer is served from a privileged local scheme (tds://) mapped to
+ * the app/ directory, because Chromium blocks ES modules and fetch() on
+ * file:// origins. tds:// resolves to local files only - never the network -
+ * so the CSP's 'self' still means "this app, offline".
  */
 'use strict';
 var electron = require('electron');
@@ -11,12 +16,23 @@ var app = electron.app;
 var BrowserWindow = electron.BrowserWindow;
 var ipcMain = electron.ipcMain;
 var dialog = electron.dialog;
+var protocol = electron.protocol;
+var net = electron.net;
 var fsp = require('fs').promises;
 var path = require('path');
+var pathToFileURL = require('url').pathToFileURL;
 
 var SKIP_DEFAULT = ['.git', 'node_modules', '.vscode', 'site', 'bin', 'obj', 'dist'];
 var EXT_DEFAULT = ['md', 'rego', 'json'];
 var win = null;
+var APP_ROOT = path.join(__dirname, '..', 'app');
+
+// Must run before app ready: makes tds:// a standard, secure, fetch-capable
+// scheme so the renderer can use ES modules (the opa-wasm bridge) and fetch
+// the compiled policy bundle, exactly like the hosted static build.
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'tds', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }
+]);
 
 function createWindow() {
   win = new BrowserWindow({
@@ -30,7 +46,7 @@ function createWindow() {
     }
   });
   win.removeMenu();
-  win.loadFile(path.join(__dirname, '..', 'app', 'index.html'));
+  win.loadURL('tds://app/index.html');
 }
 
 function insideRoot(rootAbs, targetAbs) {
@@ -94,6 +110,17 @@ ipcMain.handle('tds:exists', async function (_e, root, relPath) {
 });
 
 app.whenReady().then(function () {
+  // Serve the static app from local files over the tds:// scheme.
+  protocol.handle('tds', function (request) {
+    var url = new URL(request.url);
+    var rel = decodeURIComponent(url.pathname).replace(/^\/+/, '');
+    if (!rel) rel = 'index.html';
+    var abs = path.resolve(APP_ROOT, rel);
+    if (!insideRoot(APP_ROOT, abs)) {
+      return new Response('Refusing to serve outside the app bundle: ' + rel, { status: 403 });
+    }
+    return net.fetch(pathToFileURL(abs).toString());
+  });
   createWindow();
   app.on('activate', function () {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
