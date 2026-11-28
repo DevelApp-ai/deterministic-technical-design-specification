@@ -1,0 +1,13 @@
+{
+  "name": "tds-studio-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Playwright E2E suite for the TDS Authoring Studio (dual Chromium/Firefox lanes, R5 sub-issue #64).",
+  "scripts": {
+    "test": "playwright test",
+    "docs": "node gen-docs.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.49.1"
+  }
+}
