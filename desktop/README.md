@@ -13,6 +13,10 @@ support. Tracked in issue #56 (R6) and sub-issue #66.
   operations: `pickFolder`, `readTree`, `writeFile`, `exists`, `platform`.
 - The main process refuses to write outside the folder the user picked
   (path-traversal guard).
+- The renderer is served from a privileged local `tds://` scheme that maps
+  to the `app/` files — never the network — because Chromium blocks ES
+  modules and `fetch` on `file://` origins. The CSP's `'self'` still means
+  "this app, offline".
 - Zero network by construction: no requests from the main process; the
   renderer's CSP forbids remote origins. No auto-update feed, no crash
   reporting, no telemetry.

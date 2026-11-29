@@ -142,13 +142,13 @@
     if (!m) return null;
     var block = m[1];
     function getStr(key) {
-      var r = new RegExp('"' + key + '"\s*:\s*"([^"]*)"').exec(block);
+      var r = new RegExp('"' + key + '"\\s*:\\s*"([^"]*)"').exec(block);
       return r ? r[1] : '';
     }
     function getList(key) {
-      var r = new RegExp('"' + key + '"\s*:\s*\[([^\]]*)\]').exec(block);
+      var r = new RegExp('"' + key + '"\\s*:\\s*\\[([^\\]]*)\\]').exec(block);
       if (!r) return [];
-      return r[1].split(',').map(function (x) { return x.trim().replace(/^"|"$/g, ''; }).filter(Boolean);
+      return r[1].split(',').map(function (x) { return x.trim().replace(/^"|"$/g, ''); }).filter(Boolean);
     }
     return {
       path: path, blockText: m[0],

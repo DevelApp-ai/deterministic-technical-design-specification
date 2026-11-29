@@ -1,0 +1,51 @@
+{
+  "adrs": [
+    {
+      "id": "ADR-0001",
+      "file": "docs/adrs/0001-use-opa-for-validation.md",
+      "title": "Use OPA for catalog validation",
+      "status": "Accepted",
+      "supersedes": [],
+      "related_requirements": [
+        "M-001"
+      ],
+      "governs": [
+        "policies/architecture/"
+      ]
+    },
+    {
+      "id": "ADR-0002",
+      "file": "docs/adrs/0002-stage-app-on-pages.md",
+      "title": "Stage the Authoring Studio beside the docs",
+      "status": "Accepted",
+      "supersedes": [],
+      "related_requirements": [
+        "S-001"
+      ],
+      "governs": [
+        "app/"
+      ]
+    }
+  ],
+  "requirements": [
+    {
+      "id": "M-001"
+    },
+    {
+      "id": "S-001"
+    }
+  ],
+  "policies": [
+    {
+      "id": "ARCH-001",
+      "file": "policies/architecture/validate.rego",
+      "title": "Fixture Catalog Validation",
+      "related_adr": [
+        "ADR-0001"
+      ],
+      "related_requirements": [
+        "M-001"
+      ]
+    }
+  ]
+}

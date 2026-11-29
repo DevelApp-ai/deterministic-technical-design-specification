@@ -63,7 +63,7 @@
   function modelOrNotice(panel) {
     var st = TDS.folder.state();
     if (!st.model) {
-      panel.append(notice('No repository folder is loaded. Use "Open repository folder" (desktop/native or Chromium, in-place) or "Load repository folder" (all browsers, download write-back) in the header.'));
+      panel.append(notice('No repository folder is loaded. Use "Open repository folder" (Chromium, Tier A) or "Load repository folder" (all browsers, Tier B) in the header.'));
       return null;
     }
     return st.model;
@@ -324,21 +324,49 @@
     }
   });
 
-  // ---------------- 5. Validation panel (#63) ----------------
+  // ---------------- 5. Validation panel (#63, opa-wasm lane) ----------------
   TDS.registerTool({
-    id: 'validation', title: 'Validation Panel', ref: 'R3.5 + R4 · sub-issue #63',
+    id: 'validation', title: 'Validation Panel', ref: 'R3.5 + R4 · sub-issue #63 · opa-wasm',
     render: function (panel) {
       panel.append(el('p', {}, el('span', { class: 'badge preflight', text: 'pre-flight only \u2014 the merge gate re-checks on the pipeline' })));
       var st = TDS.folder.state();
-      fetch('policies/policy.wasm', { method: 'HEAD' }).then(function (res) {
-        if (res.ok) panel.append(notice('Policy bundle detected (policies/policy.wasm). The in-browser opa-wasm evaluation lane lands with sub-issue #63; until then CI is the only validator.'));
-        else throw new Error('not found');
-      }).catch(function () {
-        panel.append(notice('No policy.wasm committed yet. The pipeline build job (opa build -t wasm, pinned OPA 0.69.0) lands with sub-issue #63. Until then, the app deliberately shows no findings: CI remains the only validator.', true));
-      });
       if (st.model) {
         panel.append(el('p', { text: 'Loaded model: ' + st.model.adrs.length + ' ADRs, ' + st.model.requirementRows.length + ' requirements, ' + st.model.metadocs.length + ' policy metadocs.' }));
       }
+      if (!st.model) {
+        panel.append(notice('Load a repository folder first: the WASM validator runs over the repository\'s generated catalog (architecture-catalog.json).'));
+        return;
+      }
+      if (!st.model.catalog) {
+        panel.append(notice('No catalog JSON found in the loaded folder. The pipeline validator runs over the generated architecture-catalog.json; regenerate it on the pipeline, then reload the folder here.', true));
+        return;
+      }
+      if (!window.TDSOpa) {
+        panel.append(notice('The vendored opa-wasm SDK is not present. It is generated-then-committed by .github/workflows/app-ci.yml; see app/vendor/opa-wasm/README.md.', true));
+        return;
+      }
+      fetch('policies/policy.wasm').then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.arrayBuffer();
+      }).then(function (buf) {
+        return window.TDSOpa.loadPolicy(new Uint8Array(buf));
+      }).then(function (policy) {
+        policy.setData({});
+        var rs = policy.evaluate(st.model.catalog, 0); // entrypoint 0: data.architecture.validate.report
+        var report = (rs && rs[0] && rs[0].result) || {};
+        var findings = report.findings || [];
+        panel.append(el('p', { class: 'notice', text: 'WASM evaluation complete (opa build -t wasm, OPA pinned 0.69.0): ' + (report.finding_count || 0) + ' findings, valid=' + String(report.valid) + '. Parity with opa eval is enforced by app-ci.yml before the bundle is committed.' }));
+        if (!findings.length) return;
+        findings.forEach(function (f) {
+          panel.append(el('p', { class: 'finding ' + f.severity },
+            el('span', { class: 'sev', text: f.severity }),
+            f.rule + ' \u2014 ' + f.message,
+            el('div', { class: 'ref', text: f.path })
+          ));
+        });
+      }).catch(function (err) {
+        panel.append(notice('No policy.wasm committed yet. It is generated-then-committed by .github/workflows/app-ci.yml (sub-issue #63). Detail: ' + (err && err.message ? err.message : String(err)), true));
+      });
     }
   });
 

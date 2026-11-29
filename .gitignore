@@ -73,3 +73,8 @@ example/terraform-cloud/**/plan.bin
 example/terraform-cloud/**/plan.json
 example/terraform-cloud/**/terraform.tfvars
 example/terraform-cloud/**/*.tfplan
+# TDS Authoring Studio E2E (app/e2e) — dependencies and run artefacts, never committed
+app/e2e/node_modules/
+app/e2e/test-results/
+app/e2e/playwright-report/
+app/e2e/artifacts/
