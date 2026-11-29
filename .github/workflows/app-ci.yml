@@ -3,8 +3,10 @@
 #
 # TDS Authoring Studio CI lane (sub-issue #63): regenerates the two
 # generated-then-committed bundles, proves parity with opa eval, and gates
-# staleness on PRs. On main, a changed bundle is committed back by the bot so
-# the committed artifacts never drift.
+# staleness on PRs. On main, a changed bundle is pushed to the bot branch
+# bot/bundle-regen (main is protected and rejects bot pushes, GH006); the PR
+# from that branch is opened and merged outside this run, so the committed
+# artifacts never drift.
 #
 #   app/vendor/opa-wasm/  <- @open-policy-agent/opa-wasm SDK (pinned 1.10.0),
 #                           bundled to a single ESM file by esbuild (pinned)
@@ -56,9 +58,15 @@ jobs:
         # runtime network; the committed artefact is generated only by CI.
         run: |
           mkdir -p /tmp/sdk && cd /tmp/sdk
+          # The SDK's runtime deps (yaml, sprintf-js) are pinned exactly so
+          # regeneration is byte-reproducible; a floating ^range would let a
+          # future run resolve a newer dep, change the esbuild bundle bytes
+          # and fail the staleness gate against the committed artifact.
           npm install --no-package-lock --no-audit --no-fund \
             "@open-policy-agent/opa-wasm@${OPA_WASM_VERSION}" \
-            "esbuild@${ESBUILD_VERSION}"
+            "esbuild@${ESBUILD_VERSION}" \
+            "yaml@1.10.3" \
+            "sprintf-js@1.1.3"
           mkdir -p "${GITHUB_WORKSPACE}/app/vendor/opa-wasm"
           node_modules/.bin/esbuild \
             node_modules/@open-policy-agent/opa-wasm/src/index.mjs \
@@ -119,30 +127,29 @@ jobs:
             echo "No committed bundle on this branch yet; the byte gate activates once the main lane commits one."
           fi
 
-      - name: Commit regenerated bundles (main only)
+      - name: Push regenerated bundles to bot/bundle-regen (main only)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        # Two defects kept the bundles off main: git diff --quiet is blind
-        # to untracked files (the bundles had never been committed, so the
-        # guard never fired and the commit was always skipped), and
-        # `git push origin HEAD` fails on the detached HEAD that
-        # actions/checkout leaves behind. git status --porcelain reports
-        # modified AND untracked paths; the push names the branch ref
-        # explicitly. `git pull` also refuses on a detached HEAD, so a
-        # rejected push (e.g. a concurrent run committed first) is handled
-        # by inspecting the fetched remote tip instead of rebasing.
+        # main is protected and rejects bot pushes (GH006), so the bundles
+        # cannot be committed to main from this run. Push them to a bot
+        # branch instead; the PR from bot/bundle-regen is opened and merged
+        # outside the run (by the maintainer or an automation acting with a
+        # separate identity), and it carries full CI of its own.
+        # `git pull` refuses on the detached HEAD checkout leaves, so the
+        # bot branch is force-reset to this run's tip each time.
         run: |
           if [ -n "$(git status --porcelain -- app/vendor/opa-wasm app/policies/policy.wasm)" ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git checkout -B bot/bundle-regen
             git add app/vendor/opa-wasm app/policies/policy.wasm
-            git commit -m "chore(app): regenerate committed bundles (policy.wasm @opa ${OPA_VERSION}, opa-wasm SDK @${OPA_WASM_VERSION}) [skip ci]"
-            if ! git push origin "HEAD:${GITHUB_REF}"; then
-              git fetch origin "${GITHUB_REF}"
-              if git cat-file -e "FETCH_HEAD:app/policies/policy.wasm" 2>/dev/null; then
-                echo "Push rejected, but the remote tip already carries a bundle (concurrent run won); nothing to do."
-              else
-                echo "::error::Push of the regenerated bundles to ${GITHUB_REF} was rejected and the remote tip has no bundle. Check branch protection (require-PR rules block github-actions[bot] pushes) and the workflow contents: write permission."
-                exit 1
-              fi
+            git commit -m "chore(app): regenerate committed bundles (policy.wasm @opa ${OPA_VERSION}, opa-wasm SDK @${OPA_WASM_VERSION})"
+            if ! git push --force origin HEAD:refs/heads/bot/bundle-regen; then
+              echo "::error::Push to bot/bundle-regen failed. Check that the workflow token retains contents: write."
+              exit 1
+            fi
+            echo "Bundles pushed to bot/bundle-regen; open and merge the PR from that branch."
+          else
+            echo "Committed bundles are current; nothing to do."
+          fi
             fi
           fi
