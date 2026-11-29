@@ -10,11 +10,13 @@ const DEFECTS_FIXTURE = path.join(FIXTURES, 'defects', 'repo');
 const APP_ROOT = path.resolve(here, '..', '..');
 
 // The WASM lane activates once the pipeline-compiled bundle and the vendored
-// SDK exist (sub-issue #63, the app-ci lane). Until then the suite asserts
-// the pane's graceful absence notice instead.
+// SDK exist (sub-issue #63, the app-ci lane). The SDK is committed as a
+// single esbuild bundle (vendor/opa-wasm/opa-wasm.mjs), not the npm src/
+// tree. Until both exist the suite asserts the pane's graceful absence
+// notice instead.
 const HAS_WASM =
   fs.existsSync(path.join(APP_ROOT, 'policies', 'policy.wasm')) &&
-  fs.existsSync(path.join(APP_ROOT, 'vendor', 'opa-wasm', 'src', 'index.js'));
+  fs.existsSync(path.join(APP_ROOT, 'vendor', 'opa-wasm', 'opa-wasm.mjs'));
 
 test.describe('boot', () => {
   test('starts with no folder session, defaults to the ADR workbench, banner hidden', async ({ page }) => {
@@ -75,7 +77,10 @@ test.describe('panes over a loaded fixture repository', () => {
     await openPane(page, 'validation');
     await expect(page.locator('#pane-host')).toContainText('pre-flight only');
     if (!HAS_WASM) {
-      await expect(page.locator('#pane-host')).toContainText('No policy.wasm');
+      // Pre-bundle the pane shows either the SDK-missing notice or the
+      // policy.wasm fetch notice; both name the generated-then-committed
+      // mechanism, so assert that instead of one notice's exact wording.
+      await expect(page.locator('#pane-host')).toContainText('generated-then-committed');
     } else {
       await expect(page.locator('#pane-host')).toContainText('WASM evaluation complete');
     }

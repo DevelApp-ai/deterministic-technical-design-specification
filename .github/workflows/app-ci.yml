@@ -102,18 +102,38 @@ jobs:
             example/docs/generated/architecture-catalog.json \
             /tmp/opa-report.json
 
-      - name: Bundle staleness gate (fail if committed bundles are stale)
+      - name: Bundle staleness gate (fail if committed bundles are stale or missing)
         if: github.event_name == 'pull_request'
+        # git diff --exit-code is blind to untracked files, so while the
+        # bundles had never been committed the gate passed vacuously. git
+        # status --porcelain reports modified AND untracked paths. Until the
+        # first main run commits a bundle there is nothing to compare, so the
+        # gate reports the vacuous state instead of failing every PR.
         run: |
-          git diff --exit-code -- app/vendor/opa-wasm app/policies/policy.wasm
+          if git ls-files -- app/policies/policy.wasm | grep -q .; then
+            if [ -n "$(git status --porcelain -- app/vendor/opa-wasm app/policies/policy.wasm)" ]; then
+              echo "::error::Committed bundles are stale or missing. Regenerate them with the pinned toolchain (see the workflow header) and commit them in this PR."
+              exit 1
+            fi
+          else
+            echo "No committed bundle on this branch yet; the byte gate activates once the main lane commits one."
+          fi
 
       - name: Commit regenerated bundles (main only)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        # Two defects kept the bundles off main: git diff --quiet is blind
+        # to untracked files (the bundles had never been committed, so the
+        # guard never fired and the commit was always skipped), and
+        # `git push origin HEAD` fails on the detached HEAD that
+        # actions/checkout leaves behind. git status --porcelain reports
+        # modified AND untracked paths; the push names the branch ref
+        # explicitly, and a rebase absorbs a concurrent bot commit.
         run: |
-          if ! git diff --quiet -- app/vendor/opa-wasm app/policies/policy.wasm; then
+          if [ -n "$(git status --porcelain -- app/vendor/opa-wasm app/policies/policy.wasm)" ]; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add app/vendor/opa-wasm app/policies/policy.wasm
             git commit -m "chore(app): regenerate committed bundles (policy.wasm @opa ${OPA_VERSION}, opa-wasm SDK @${OPA_WASM_VERSION}) [skip ci]"
-            git push origin HEAD
+            git pull --rebase origin "${GITHUB_REF}"
+            git push origin "HEAD:${GITHUB_REF}"
           fi
