@@ -129,6 +129,7 @@ nav:
   - Developer Guide:
       - Onboarding: onboarding/index.md
       - Doc Coverage Gate: doc-review/index.md
+      - Authoring Studio: studio.md
       - Versioning & Changelog: versioning/index.md
       - Changelog: versioning/CHANGELOG.md
   - Generated:
