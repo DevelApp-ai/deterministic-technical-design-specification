@@ -4,7 +4,10 @@
 <meta charset="utf-8">
 <title>TDS Authoring Studio</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self'">
+<!-- 'wasm-unsafe-eval' is required by the R4 validation lane: the pane
+       compiles the pipeline-built policy.wasm with WebAssembly in the
+       browser. It grants no script-eval rights, only wasm compilation. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self'">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
