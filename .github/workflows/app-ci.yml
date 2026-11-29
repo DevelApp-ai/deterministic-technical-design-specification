@@ -151,5 +151,3 @@ jobs:
           else
             echo "Committed bundles are current; nothing to do."
           fi
-            fi
-          fi
