@@ -48,7 +48,8 @@ test.describe('panes over a loaded fixture repository', () => {
   test('MoSCoW Editor: table, first row, audit control', async ({ page }, testInfo) => {
     await openPane(page, 'moscow');
     await expect(page.locator('table.grid').first()).toBeVisible();
-    await expect(page.locator('#pane-host')).toContainText('M-001');
+    // Row data lives in inputs (value=), not text nodes, so assert the value.
+    await expect(page.locator('table.grid input').first()).toHaveValue('M-001');
     await expect(page.getByRole('button', { name: 'Run priority audit' })).toBeVisible();
     await expect(page.locator('#error-banner')).toBeHidden();
     await recordPane(page, testInfo, 'moscow');
