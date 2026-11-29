@@ -34,6 +34,7 @@ Nothing is written manually after the fact.
 | Architectural Decision Records | Structured Markdown with front-matter | `docs/adrs/` |
 | Traceability | OPA policy → ADR → MoSCoW requirement with Mermaid diagrams | `docs/traceability/index.md` |
 | Documentation publishing | MkDocs + Material theme | `mkdocs.yml` |
+| Real-provider validation | Terraform × {Hetzner, DigitalOcean, Proxmox} + runner script | `terraform-cloud/`, `scripts/validate-cloud-provider.sh` |
 | Developer portal | Backstage TechDocs integration | `catalog-info.yaml`, `Dockerfile.backstage` |
 | CI/CD pipeline | GitHub Actions | `.github/workflows/docs-pipeline.yml` |
 
@@ -204,6 +205,10 @@ example/
 │   ├── variables.tf                     # Input variables (parsed by terraform-docs)
 │   ├── outputs.tf                       # Output values   (parsed by terraform-docs)
 │   └── terraform.tfvars.example         # Example variable values
+├── terraform-cloud/                     # Real-provider validation stacks (issue #2):
+│   ├── hetzner/                         # Hetzner Cloud (labels = map, carries values)
+│   ├── digitalocean/                    # DigitalOcean (tags = list of strings)
+│   └── proxmox/                         # Proxmox VE (untaggable file resource; VM tags)
 ├── ansible/
 │   ├── playbook.yml                     # Fact-gathering playbook
 │   ├── inventory.yml                    # Static inventory (localhost)
@@ -288,8 +293,24 @@ example/
 
 ### Switching to real cloud infrastructure
 
-1. Replace the `local` provider resources in `terraform/main.tf` with real
-   AWS / Azure / GCP resources.
-2. Add provider credentials as GitHub Actions secrets.
+The pipeline ships worked examples for three real providers under
+`terraform-cloud/` — Hetzner Cloud (map-typed `labels`), DigitalOcean
+(list-typed `tags`) and Proxmox VE (untaggable low-level resources) — chosen
+to cover the three tagging permutations a policy suite can meet. See
+`docs/cloud-validation/` in the built documentation for the full runbook.
+
+1. Run the credential-free lane locally or in CI:
+   `./scripts/validate-cloud-provider.sh --all --skip-plan --gate`
+   (this is what `.github/workflows/cloud-validation.yml` runs in CI).
+2. Export a provider token in your local environment — for example
+   `export TF_VAR_hcloud_token="..."` — and run
+   `./scripts/validate-cloud-provider.sh --all` to produce real plans and
+   evaluate all nine OPA packages against them.
 3. The OPA policies and terraform-docs integration continue to work without
-   any changes.
+   any changes; where a provider's schema genuinely diverges from a policy
+   (e.g. FINOPS-001 vs Hetzner `labels`, issue #71), the runner records a
+   finding to file — not a patch that hides it.
+
+**Credentials never go into GitHub Actions secrets.** They live in your
+local environment only; CI validates against the real provider schemas
+without ever producing a plan.

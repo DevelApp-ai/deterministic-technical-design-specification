@@ -126,6 +126,8 @@ nav:
       - MCP Server (AI Agent Access): backstage/mcp.md
   - Operations:
       - Runbook: runbook/index.md
+      - Cloud Provider Validation: cloud-validation/index.md
+      - Validation Findings Template: cloud-validation/findings-template.md
   - Developer Guide:
       - Onboarding: onboarding/index.md
       - Doc Coverage Gate: doc-review/index.md

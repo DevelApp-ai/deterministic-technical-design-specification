@@ -1,0 +1,19 @@
+# terraform.tfvars.example — DigitalOcean validation stack.
+# Non-sensitive defaults; copy to terraform.tfvars (git-ignored) and adjust.
+#
+# NEVER put the API token in this file. The token is read from the
+# environment only:
+#   export TF_VAR_do_token="your-token"
+
+region         = "fra1"
+environment    = "dev"
+app_name       = "dtds-validation"
+owner          = "platform-team"
+cost_center    = "CC-1234"
+droplet_size   = "s-1vcpu-1gb"
+droplet_image  = "debian-12"
+create_droplet = false
+
+# Source CIDR allowed to reach SSH (port 22). Set this to YOUR admin
+# network — never 0.0.0.0/0.
+admin_cidr     = "10.0.0.0/8"

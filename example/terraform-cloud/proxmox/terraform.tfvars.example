@@ -1,0 +1,20 @@
+# terraform.tfvars.example — Proxmox VE validation stack.
+# Non-sensitive defaults; copy to terraform.tfvars (git-ignored) and adjust.
+#
+# NEVER put the API token in this file. The token is read from the
+# environment only:
+#   export TF_VAR_pve_api_token="root@pam!dtds=xxxxxxxx-yyyy-zzzz"
+
+pve_endpoint  = "https://pve.example.com:8006/"
+pve_insecure  = true
+pve_node      = "pve01"
+pve_datastore = "local"
+
+environment   = "dev"
+app_name      = "dtds-validation"
+owner         = "platform-team"
+cost_center   = "CC-1234"
+
+create_vm         = false
+pve_template_vm_id = 9000
+vm_id             = 9100
