@@ -29,6 +29,9 @@ permissions:
 env:
   ELECTRON_CACHE: ${{ github.workspace }}/.cache/electron
   ELECTRON_BUILDER_CACHE: ${{ github.workspace }}/.cache/electron-builder
+  # The secrets context is not available in step-level if conditionals; surface
+  # the certificate presence as an env boolean instead (documented workaround).
+  HAS_MACOS_CERT: ${{ secrets.MACOS_CERTIFICATE != '' }}
 
 jobs:
   build:
@@ -76,41 +79,89 @@ jobs:
         run: node copy-app.js
 
       - name: Import code-signing certificate (macOS)
-        if: runner.os == 'macOS' && secrets.MACOS_CERTIFICATE != ''
+        if: runner.os == 'macOS' && env.HAS_MACOS_CERT == 'true'
         uses: apple-actions/import-codesign-certs@v2
         with:
           p12-file-base64: ${{ secrets.MACOS_CERTIFICATE }}
           p12-password: ${{ secrets.MACOS_CERTIFICATE_PWD }}
 
       - name: Warn about missing macOS certificate
-        if: runner.os == 'macOS' && secrets.MACOS_CERTIFICATE == ''
+        if: runner.os == 'macOS' && env.HAS_MACOS_CERT != 'true'
         run: echo "::warning::MACOS_CERTIFICATE secret not configured - the macOS build will be unsigned and not notarized. Configure MACOS_CERTIFICATE/MACOS_CERTIFICATE_PWD/APPLE_ID/APPLE_ID_PASS/APPLE_TEAM_ID and re-tag."
 
       - name: Build installers (Linux)
         if: runner.os == 'Linux'
+        shell: bash
         working-directory: desktop
-        run: npx electron-builder --linux --publish never
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -o pipefail
+          if ! npx electron-builder --linux --publish never 2>&1 | tee electron-builder.log; then
+            {
+              echo "electron-builder --linux failed"
+              echo '```'
+              cat electron-builder.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            MSG="$(LC_ALL=C grep -aA8 -m1 -e "$(printf '\xe2\xa8\xaf')" electron-builder.log | head -c 700 | tr '\n' ' ')"
+            if [ -z "$MSG" ]; then MSG="$(tail -c 300 electron-builder.log | tr '\n' ' ')"; fi
+            echo "::error::electron-builder --linux failed: $MSG"
+            exit 1
+          fi
 
       - name: Build installers (Windows, signed)
         if: runner.os == 'Windows'
+        shell: bash
         working-directory: desktop
-        run: npx electron-builder --win --publish never
+        run: |
+          set -o pipefail
+          if ! npx electron-builder --win --publish never 2>&1 | tee electron-builder.log; then
+            {
+              echo "electron-builder --win failed"
+              echo '```'
+              cat electron-builder.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            MSG="$(LC_ALL=C grep -aA8 -m1 -e "$(printf '\xe2\xa8\xaf')" electron-builder.log | head -c 700 | tr '\n' ' ')"
+            if [ -z "$MSG" ]; then MSG="$(tail -c 300 electron-builder.log | tr '\n' ' ')"; fi
+            echo "::error::electron-builder --win failed: $MSG"
+            exit 1
+          fi
+
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_LINK: ${{ secrets.WINDOWS_CERTIFICATE }}
           CSC_KEY_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PWD }}
 
       - name: Build installers (macOS, signed + notarized)
         if: runner.os == 'macOS'
+        shell: bash
         working-directory: desktop
-        run: npx electron-builder --mac --publish never
+        run: |
+          set -o pipefail
+          if ! npx electron-builder --mac --publish never 2>&1 | tee electron-builder.log; then
+            {
+              echo "electron-builder --mac failed"
+              echo '```'
+              cat electron-builder.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            MSG="$(LC_ALL=C grep -aA8 -m1 -e "$(printf '\xe2\xa8\xaf')" electron-builder.log | head -c 700 | tr '\n' ' ')"
+            if [ -z "$MSG" ]; then MSG="$(tail -c 300 electron-builder.log | tr '\n' ' ')"; fi
+            echo "::error::electron-builder --mac failed: $MSG"
+            exit 1
+          fi
+
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_ID_PASS }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+
+      - name: Upload electron-builder log (on failure)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eb-log-${{ matrix.os }}
+          path: desktop/electron-builder.log
+          if-no-files-found: ignore
 
       - name: Upload installer artifacts
         uses: actions/upload-artifact@v4
