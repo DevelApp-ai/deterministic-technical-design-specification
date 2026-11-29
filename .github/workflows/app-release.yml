@@ -29,6 +29,9 @@ permissions:
 env:
   ELECTRON_CACHE: ${{ github.workspace }}/.cache/electron
   ELECTRON_BUILDER_CACHE: ${{ github.workspace }}/.cache/electron-builder
+  # The secrets context is not available in step-level if conditionals; surface
+  # the certificate presence as an env boolean instead (documented workaround).
+  HAS_MACOS_CERT: ${{ secrets.MACOS_CERTIFICATE != '' }}
 
 jobs:
   build:
@@ -76,14 +79,14 @@ jobs:
         run: node copy-app.js
 
       - name: Import code-signing certificate (macOS)
-        if: runner.os == 'macOS' && secrets.MACOS_CERTIFICATE != ''
+        if: runner.os == 'macOS' && env.HAS_MACOS_CERT == 'true'
         uses: apple-actions/import-codesign-certs@v2
         with:
           p12-file-base64: ${{ secrets.MACOS_CERTIFICATE }}
           p12-password: ${{ secrets.MACOS_CERTIFICATE_PWD }}
 
       - name: Warn about missing macOS certificate
-        if: runner.os == 'macOS' && secrets.MACOS_CERTIFICATE == ''
+        if: runner.os == 'macOS' && env.HAS_MACOS_CERT != 'true'
         run: echo "::warning::MACOS_CERTIFICATE secret not configured - the macOS build will be unsigned and not notarized. Configure MACOS_CERTIFICATE/MACOS_CERTIFICATE_PWD/APPLE_ID/APPLE_ID_PASS/APPLE_TEAM_ID and re-tag."
 
       - name: Build installers (Linux)
