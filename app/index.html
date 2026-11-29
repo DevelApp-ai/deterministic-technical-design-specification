@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>TDS Authoring Studio</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self'">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
@@ -33,12 +33,13 @@
     <div id="pane-host"></div>
   </main>
 </div>
-<div id="error-banner" style="display:none"></div>
+<div id="error-banner" hidden></div>
 <footer id="footer">Browser-only: no server, no network calls, no telemetry. Validation here is pre-flight only — the merge gate re-checks on the pipeline.</footer>
 <script src="js/core.js"></script>
 <script src="js/repo.js"></script>
 <script src="js/folder.js"></script>
 <script src="js/panes.js"></script>
+<script type="module" src="js/opa-bridge.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
