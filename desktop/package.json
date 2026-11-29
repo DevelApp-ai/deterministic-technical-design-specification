@@ -5,6 +5,8 @@
   "description": "Desktop release of the TDS Authoring Studio: native in-place editing of the human-written declaration layer of a deterministic TDS repository.",
   "main": "main.js",
   "license": "MIT",
+  "author": "Agile Enterprise Media ApS <11513991+larsbuch@users.noreply.github.com>",
+  "homepage": "https://github.com/DevelApp-ai/deterministic-technical-design-specification",
   "scripts": {
     "start": "electron .",
     "stage": "node copy-app.js",

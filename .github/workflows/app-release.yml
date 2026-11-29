@@ -92,14 +92,24 @@ jobs:
       - name: Build installers (Linux)
         if: runner.os == 'Linux'
         working-directory: desktop
-        run: npx electron-builder --linux --publish never
+        run: |
+          set -o pipefail
+          if ! npx electron-builder --linux --publish never 2>&1 | tee electron-builder.log; then
+            echo "::error::electron-builder --linux failed: $(tail -c 900 electron-builder.log | tr '\n' ' ')"
+            exit 1
+          fi
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build installers (Windows, signed)
         if: runner.os == 'Windows'
         working-directory: desktop
-        run: npx electron-builder --win --publish never
+        run: |
+          set -o pipefail
+          if ! npx electron-builder --win --publish never 2>&1 | tee electron-builder.log; then
+            echo "::error::electron-builder --win failed: $(tail -c 900 electron-builder.log | tr '\n' ' ')"
+            exit 1
+          fi
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_LINK: ${{ secrets.WINDOWS_CERTIFICATE }}
@@ -108,7 +118,12 @@ jobs:
       - name: Build installers (macOS, signed + notarized)
         if: runner.os == 'macOS'
         working-directory: desktop
-        run: npx electron-builder --mac --publish never
+        run: |
+          set -o pipefail
+          if ! npx electron-builder --mac --publish never 2>&1 | tee electron-builder.log; then
+            echo "::error::electron-builder --mac failed: $(tail -c 900 electron-builder.log | tr '\n' ' ')"
+            exit 1
+          fi
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
