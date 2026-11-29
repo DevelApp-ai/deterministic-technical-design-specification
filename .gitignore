@@ -62,3 +62,14 @@ example/terraform/plan.log
 *.user
 example/dotnet/**/TestResults/
 
+
+# Real-provider validation (issue #2) — local findings reports and stack
+# artefacts, never committed.  Reports may embed plan JSON and stack paths.
+example/docs/generated/cloud-validation/
+example/terraform-cloud/**/.terraform/
+example/terraform-cloud/**/.terraform.lock.hcl
+example/terraform-cloud/**/*.tfstate
+example/terraform-cloud/**/plan.bin
+example/terraform-cloud/**/plan.json
+example/terraform-cloud/**/terraform.tfvars
+example/terraform-cloud/**/*.tfplan

@@ -1,0 +1,18 @@
+# terraform.tfvars.example — Hetzner Cloud validation stack.
+# Non-sensitive defaults; copy to terraform.tfvars (git-ignored) and adjust.
+#
+# NEVER put the API token in this file. The token is read from the
+# environment only:
+#   export TF_VAR_hcloud_token="your-token"
+
+environment   = "dev"
+app_name      = "dtds-validation"
+owner         = "platform-team"
+cost_center   = "CC-1234"
+location      = "fsn1"
+server_type   = "cx22"
+create_server = false
+
+# Source CIDR allowed to reach SSH (port 22). Set this to YOUR admin
+# network — never 0.0.0.0/0.
+admin_cidr    = "10.0.0.0/8"

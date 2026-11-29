@@ -1,0 +1,103 @@
+---
+# .github/workflows/cloud-validation.yml
+#
+# Real-Provider Cloud Validation (issue #2 / #29)
+# ================================================
+# Credential-free companion lane to docs-pipeline.yml for the real-provider
+# worked examples under example/terraform-cloud/ (Hetzner, DigitalOcean,
+# Proxmox VE).
+#
+# What this lane proves continuously:
+#   * every cloud stack stays canonical (`terraform fmt -check`)
+#   * every stack still resolves its REAL provider from the public registry
+#     (`terraform init`) — provider withdrawals/renames break here
+#   * every stack satisfies the real provider schema (`terraform validate`)
+#     — schema drift in provider upgrades breaks here
+#   * terraform-docs still consumes the stacks' variables/outputs
+#
+# What it deliberately does NOT do:
+#   * `terraform plan` and the OPA evaluation — those require real provider
+#     credentials, which NEVER live in GitHub repository secrets. They run
+#     locally via example/scripts/validate-cloud-provider.sh (see
+#     example/docs/cloud-validation/index.md, "Credential posture").
+#
+# The lane is path-filtered: it only runs when the cloud stacks, the
+# validation runner, or this workflow change.
+
+name: Cloud Validation (Real Providers)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "example/terraform-cloud/**"
+      - "example/scripts/validate-cloud-provider.sh"
+      - ".github/workflows/cloud-validation.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "example/terraform-cloud/**"
+      - "example/scripts/validate-cloud-provider.sh"
+      - ".github/workflows/cloud-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Pinned to the same tool versions as the main pipeline (docs-pipeline.yml).
+env:
+  TERRAFORM_VERSION: "1.9.8"
+  TERRAFORM_DOCS_VERSION: "0.19.0"
+  OPA_VERSION: "0.69.0"
+
+jobs:
+  cloud-validation:
+    name: Validate ${{ matrix.stack }} stack (credential-free)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        stack: [hetzner, digitalocean, proxmox]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ${{ env.TERRAFORM_VERSION }}
+
+      - name: Install OPA
+        run: |
+          curl -fsSL \
+            "https://github.com/open-policy-agent/opa/releases/download/v${OPA_VERSION}/opa_linux_amd64_static" \
+            -o /usr/local/bin/opa
+          chmod +x /usr/local/bin/opa
+
+      - name: Install terraform-docs
+        run: |
+          curl -fsSL \
+            "https://github.com/terraform-docs/terraform-docs/releases/download/v${TERRAFORM_DOCS_VERSION}/terraform-docs-v${TERRAFORM_DOCS_VERSION}-linux-amd64.tar.gz" \
+            -o /tmp/terraform-docs.tar.gz
+          tar -xzf /tmp/terraform-docs.tar.gz -C /usr/local/bin/ terraform-docs
+          chmod +x /usr/local/bin/terraform-docs
+          terraform-docs version
+
+      - name: Validate stack against the real provider schema
+        run: |
+          # Credential-free gate: fmt-check + init + validate + terraform-docs
+          # against the REAL provider schema. Plan/OPA are skipped by design
+          # (--skip-plan): they need local credentials, never CI secrets.
+          bash example/scripts/validate-cloud-provider.sh \
+            --stack "example/terraform-cloud/${{ matrix.stack }}" \
+            --skip-plan \
+            --gate
+
+      - name: Upload validation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloud-validation-${{ matrix.stack }}
+          path: example/docs/generated/cloud-validation/
+          retention-days: 7
