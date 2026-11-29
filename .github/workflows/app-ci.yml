@@ -6,7 +6,8 @@
 # staleness on PRs. On main, a changed bundle is committed back by the bot so
 # the committed artifacts never drift.
 #
-#   app/vendor/opa-wasm/  <- @open-policy-agent/opa-wasm SDK (pinned 1.10.0)
+#   app/vendor/opa-wasm/  <- @open-policy-agent/opa-wasm SDK (pinned 1.10.0),
+#                           bundled to a single ESM file by esbuild (pinned)
 #   app/policies/policy.wasm <- opa build -t wasm of example/policies/architecture/
 #
 # Governed path: ADR-0002 (workflows).
@@ -26,6 +27,7 @@ permissions:
 env:
   OPA_VERSION: "0.69.0"
   OPA_WASM_VERSION: "1.10.0"
+  ESBUILD_VERSION: "0.28.2"
 
 jobs:
   bundles:
@@ -46,25 +48,49 @@ jobs:
           chmod +x /usr/local/bin/opa
           opa version
 
-      - name: Vendor the opa-wasm runtime SDK (pinned)
+      - name: Vendor the opa-wasm runtime SDK (pinned, bundled by esbuild)
+        # The SDK's src/ is CommonJS and pulls the runtime deps "yaml" and
+        # "sprintf-js", so copying src/ alone cannot load in a browser
+        # <script type="module">. esbuild bundles the pinned SDK (and its
+        # deps) into one deterministic ESM file instead — still no CDN, no
+        # runtime network; the committed artefact is generated only by CI.
         run: |
           mkdir -p /tmp/sdk && cd /tmp/sdk
-          npm install --no-package-lock "@open-policy-agent/opa-wasm@${OPA_WASM_VERSION}"
+          npm install --no-package-lock --no-audit --no-fund \
+            "@open-policy-agent/opa-wasm@${OPA_WASM_VERSION}" \
+            "esbuild@${ESBUILD_VERSION}"
           mkdir -p "${GITHUB_WORKSPACE}/app/vendor/opa-wasm"
-          cp -r node_modules/@open-policy-agent/opa-wasm/src "${GITHUB_WORKSPACE}/app/vendor/opa-wasm/src"
-          cp node_modules/@open-policy-agent/opa-wasm/package.json "${GITHUB_WORKSPACE}/app/vendor/opa-wasm/package.json"
-          cp node_modules/@open-policy-agent/opa-wasm/LICENSE "${GITHUB_WORKSPACE}/app/vendor/opa-wasm/LICENSE"
+          node_modules/.bin/esbuild \
+            node_modules/@open-policy-agent/opa-wasm/src/index.mjs \
+            --bundle --format=esm --platform=browser \
+            --outfile="${GITHUB_WORKSPACE}/app/vendor/opa-wasm/opa-wasm.mjs"
+          cp node_modules/@open-policy-agent/opa-wasm/package.json \
+            "${GITHUB_WORKSPACE}/app/vendor/opa-wasm/package.json"
+          cp node_modules/@open-policy-agent/opa-wasm/LICENSE \
+            "${GITHUB_WORKSPACE}/app/vendor/opa-wasm/LICENSE"
+          ls -la "${GITHUB_WORKSPACE}/app/vendor/opa-wasm/"
 
       - name: Compile the validator policies to WebAssembly
+        # opa build entrypoints for wasm use the path form pkg/rule — the
+        # data.pkg.rule query form fails with "does not refer to a rule or
+        # policy decision". chain/effective is deliberately NOT an
+        # entrypoint: the wasm planner cannot plan a partial-object
+        # entrypoint whose package also declares functions (it aborts with
+        # rego_type_error: undefined ref data.architecture.chain.successor,
+        # OPA 0.69.0); the studio reads effective chains from the generated
+        # catalog instead. Entrypoint ids: 0 = validate.report,
+        # 1 = gate.report.
         run: |
           opa build -t wasm \
-            -e data.architecture.validate.report \
-            -e data.architecture.chain.effective \
-            -e data.architecture.gate.report \
+            -e architecture/validate/report \
+            -e architecture/gate/report \
             -o /tmp/policy-bundle.tar.gz \
             example/policies/architecture/
-          mkdir -p app/policies
-          tar -xzf /tmp/policy-bundle.tar.gz -C app/policies policy.wasm
+          # Bundle members are stored with a leading slash (/policy.wasm), so
+          # extract the archive to a temp dir and copy the module out.
+          rm -rf /tmp/bundle-x && mkdir -p /tmp/bundle-x app/policies
+          tar -xzf /tmp/policy-bundle.tar.gz -C /tmp/bundle-x
+          cp /tmp/bundle-x/policy.wasm app/policies/policy.wasm
           ls -la app/policies/
 
       - name: Parity gate (WASM evaluation must match opa eval on the generated catalog)

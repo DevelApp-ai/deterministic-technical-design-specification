@@ -4,6 +4,6 @@
 // The bridge is a plain type=module script tag so the app keeps its
 // no-build posture. If the vendored SDK is absent, window.TDSOpa stays
 // undefined and the validation pane shows a notice instead.
-import { loadPolicy } from '../vendor/opa-wasm/src/index.js';
+import { loadPolicy } from '../vendor/opa-wasm/opa-wasm.mjs';
 
 window.TDSOpa = { loadPolicy: loadPolicy };

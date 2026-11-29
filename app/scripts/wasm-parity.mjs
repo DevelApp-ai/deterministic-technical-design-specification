@@ -8,7 +8,7 @@
 // Usage: node app/scripts/wasm-parity.mjs <catalog.json> <opa-eval-report.json>
 import { readFileSync } from 'node:fs';
 
-const { loadPolicy } = await import('../vendor/opa-wasm/src/index.js');
+const { loadPolicy } = await import('../vendor/opa-wasm/opa-wasm.mjs');
 
 const catalog = JSON.parse(readFileSync(process.argv[2], 'utf8'));
 const expected = JSON.parse(readFileSync(process.argv[3], 'utf8'));
@@ -20,7 +20,19 @@ const rs = policy.evaluate(catalog, 0); // entrypoint 0: data.architecture.valid
 const got = rs && rs[0] && rs[0].result;
 const want = expected.result[0].expressions[0].value;
 
-if (JSON.stringify(got) !== JSON.stringify(want)) {
+// Key order is not part of the report's semantics (the pane reads fields
+// by name), so both sides are canonicalized before comparing.
+const canon = (v) => JSON.stringify(v, (_k, val) => {
+  if (val && typeof val === 'object' && !Array.isArray(val)) {
+    return Object.keys(val).sort().reduce((acc, key) => {
+      acc[key] = val[key];
+      return acc;
+    }, {});
+  }
+  return val;
+});
+
+if (canon(got) !== canon(want)) {
   console.error('parity: FAILED');
   console.error('opa eval : ' + JSON.stringify(want));
   console.error('wasm     : ' + JSON.stringify(got));

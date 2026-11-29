@@ -69,11 +69,11 @@ requests, same as the browser.
 The app deliberately shows **no hand-mirrored findings**. Per the amended R4
 (issue #56), validation parity comes from running the pipeline-compiled
 `policy.wasm` (`opa build -t wasm`, pinned OPA 0.69.0, entrypoints
-`data.architecture.validate.report`, `data.architecture.chain.effective`,
-`data.architecture.gate.report`) in the browser via the vendored
-`@open-policy-agent/opa-wasm` SDK. Until sub-issue #63 lands that bundle and
-runner, the badge reads: *pre-flight only — the merge gate re-checks on the
-pipeline.*
+`data.architecture.validate.report` and `data.architecture.gate.report`) in
+the browser via the vendored `@open-policy-agent/opa-wasm` SDK (bundled to a
+single ESM file by esbuild, because the SDK's `src/` is CommonJS). Until
+sub-issue #63 lands that bundle and runner, the badge reads: *pre-flight
+only — the merge gate re-checks on the pipeline.*
 
 ## Development
 
