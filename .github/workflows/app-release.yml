@@ -91,25 +91,45 @@ jobs:
 
       - name: Build installers (Linux)
         if: runner.os == 'Linux'
+        shell: bash
         working-directory: desktop
         run: |
           set -o pipefail
           if ! npx electron-builder --linux --publish never 2>&1 | tee electron-builder.log; then
-            echo "::error::electron-builder --linux failed: $(tail -c 900 electron-builder.log | tr '\n' ' ')"
+            {
+              echo "electron-builder --linux failed"
+              echo '```'
+              cat electron-builder.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            MSG="$(LC_ALL=C grep -aA8 -m1 -e "$(printf '\xe2\xa8\xaf')" electron-builder.log | head -c 700 | tr '\n' ' ')"
+            if [ -z "$MSG" ]; then MSG="$(tail -c 300 electron-builder.log | tr '\n' ' ')"; fi
+            echo "::error::electron-builder --linux failed: $MSG"
             exit 1
           fi
+
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build installers (Windows, signed)
         if: runner.os == 'Windows'
+        shell: bash
         working-directory: desktop
         run: |
           set -o pipefail
           if ! npx electron-builder --win --publish never 2>&1 | tee electron-builder.log; then
-            echo "::error::electron-builder --win failed: $(tail -c 900 electron-builder.log | tr '\n' ' ')"
+            {
+              echo "electron-builder --win failed"
+              echo '```'
+              cat electron-builder.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            MSG="$(LC_ALL=C grep -aA8 -m1 -e "$(printf '\xe2\xa8\xaf')" electron-builder.log | head -c 700 | tr '\n' ' ')"
+            if [ -z "$MSG" ]; then MSG="$(tail -c 300 electron-builder.log | tr '\n' ' ')"; fi
+            echo "::error::electron-builder --win failed: $MSG"
             exit 1
           fi
+
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_LINK: ${{ secrets.WINDOWS_CERTIFICATE }}
@@ -117,18 +137,36 @@ jobs:
 
       - name: Build installers (macOS, signed + notarized)
         if: runner.os == 'macOS'
+        shell: bash
         working-directory: desktop
         run: |
           set -o pipefail
           if ! npx electron-builder --mac --publish never 2>&1 | tee electron-builder.log; then
-            echo "::error::electron-builder --mac failed: $(tail -c 900 electron-builder.log | tr '\n' ' ')"
+            {
+              echo "electron-builder --mac failed"
+              echo '```'
+              cat electron-builder.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            MSG="$(LC_ALL=C grep -aA8 -m1 -e "$(printf '\xe2\xa8\xaf')" electron-builder.log | head -c 700 | tr '\n' ' ')"
+            if [ -z "$MSG" ]; then MSG="$(tail -c 300 electron-builder.log | tr '\n' ' ')"; fi
+            echo "::error::electron-builder --mac failed: $MSG"
             exit 1
           fi
+
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_ID_PASS }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+
+      - name: Upload electron-builder log (on failure)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eb-log-${{ matrix.os }}
+          path: desktop/electron-builder.log
+          if-no-files-found: ignore
 
       - name: Upload installer artifacts
         uses: actions/upload-artifact@v4
