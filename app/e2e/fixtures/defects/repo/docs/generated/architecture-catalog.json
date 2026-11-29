@@ -1,0 +1,211 @@
+{
+  "adrs": [
+    {
+      "id": "ADR-0001",
+      "file": "docs/adrs/0001-use-opa-for-validation.md",
+      "title": "Accepted but cites no requirement",
+      "status": "Accepted",
+      "supersedes": [],
+      "related_requirements": [],
+      "governs": [
+        "terraform/"
+      ]
+    },
+    {
+      "id": "ADR-0002",
+      "file": "docs/adrs/0002-stage-app-on-pages.md",
+      "title": "Cites a dangling requirement",
+      "status": "Accepted",
+      "supersedes": [],
+      "related_requirements": [
+        "M-999"
+      ],
+      "governs": [
+        "app/"
+      ]
+    },
+    {
+      "id": "ADR-0003",
+      "file": "docs/adrs/0003-supersedes-unknown.md",
+      "title": "Supersedes a ghost",
+      "status": "Accepted",
+      "supersedes": [
+        "ADR-0099"
+      ],
+      "related_requirements": [
+        "M-001"
+      ],
+      "governs": [
+        "policies/"
+      ]
+    },
+    {
+      "id": "ADR-0004",
+      "file": "docs/adrs/0004-duplicate-a.md",
+      "title": "Duplicate id (a)",
+      "status": "Accepted",
+      "supersedes": [],
+      "related_requirements": [
+        "M-001"
+      ],
+      "governs": [
+        "terraform/"
+      ]
+    },
+    {
+      "id": "ADR-0004",
+      "file": "docs/adrs/0004-duplicate-b.md",
+      "title": "Duplicate id (b)",
+      "status": "Accepted",
+      "supersedes": [],
+      "related_requirements": [
+        "M-001"
+      ],
+      "governs": [
+        "terraform/"
+      ]
+    },
+    {
+      "id": "ADR-0005",
+      "file": "docs/adrs/0005-no-governs.md",
+      "title": "Accepted with no governed paths",
+      "status": "Accepted",
+      "supersedes": [],
+      "related_requirements": [
+        "M-001"
+      ],
+      "governs": []
+    },
+    {
+      "id": "ADR-0006",
+      "file": "docs/adrs/0006-superseded-unmatched.md",
+      "title": "Superseded with no successor",
+      "status": "Superseded",
+      "supersedes": [],
+      "related_requirements": [
+        "M-001"
+      ],
+      "governs": [
+        "terraform/"
+      ]
+    },
+    {
+      "id": "ADR-0007",
+      "file": "docs/adrs/0007-superseded-accepted.md",
+      "title": "Superseded but still Accepted",
+      "status": "Accepted",
+      "supersedes": [],
+      "related_requirements": [
+        "M-001"
+      ],
+      "governs": [
+        "app/"
+      ]
+    },
+    {
+      "id": "ADR-0008",
+      "file": "docs/adrs/0008-successor.md",
+      "title": "The successor that supersedes ADR-0007",
+      "status": "Accepted",
+      "supersedes": [
+        "ADR-0007"
+      ],
+      "related_requirements": [
+        "M-001"
+      ],
+      "governs": [
+        "app/"
+      ]
+    },
+    {
+      "id": "ADR-0009",
+      "file": "docs/adrs/0009-cycle-a.md",
+      "title": "Cycle a",
+      "status": "Accepted",
+      "supersedes": [
+        "ADR-0010"
+      ],
+      "related_requirements": [
+        "M-001"
+      ],
+      "governs": [
+        "terraform/"
+      ]
+    },
+    {
+      "id": "ADR-0010",
+      "file": "docs/adrs/0010-cycle-b.md",
+      "title": "Cycle b",
+      "status": "Accepted",
+      "supersedes": [
+        "ADR-0009"
+      ],
+      "related_requirements": [
+        "M-001"
+      ],
+      "governs": [
+        "terraform/"
+      ]
+    }
+  ],
+  "requirements": [
+    {
+      "id": "M-001"
+    }
+  ],
+  "policies": [
+    {
+      "id": "POL-DUP",
+      "file": "policies/a.rego",
+      "title": "Duplicate policy id (a)",
+      "related_adr": [
+        "ADR-0001"
+      ],
+      "related_requirements": [
+        "M-001"
+      ]
+    },
+    {
+      "id": "POL-DUP",
+      "file": "policies/b.rego",
+      "title": "Duplicate policy id (b)",
+      "related_adr": [
+        "ADR-0001"
+      ],
+      "related_requirements": [
+        "M-001"
+      ]
+    },
+    {
+      "id": "POL-GHOST-ADR",
+      "file": "policies/c.rego",
+      "title": "Links an unknown ADR",
+      "related_adr": [
+        "ADR-0099"
+      ],
+      "related_requirements": [
+        "M-001"
+      ]
+    },
+    {
+      "id": "POL-GHOST-REQ",
+      "file": "policies/d.rego",
+      "title": "Links an unknown requirement",
+      "related_adr": [
+        "ADR-0001"
+      ],
+      "related_requirements": [
+        "M-999"
+      ]
+    },
+    {
+      "id": "POL-NO-ADR",
+      "file": "policies/e.rego",
+      "title": "Links no ADR",
+      "related_adr": [],
+      "related_requirements": [
+        "M-001"
+      ]
+    }
+  ]
+}
